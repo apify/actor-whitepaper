@@ -24,8 +24,8 @@ jobs:
       name: automation
       deployment: false
     permissions:
-      contents: write      # needed for pushing changes
-      pull-requests: write # needed for creating PRs
+      id-token: write # needed for the Open Source Release Bot token, which pushes the changes and opens the PR
+      contents: read
 
     steps:
       # Step 1: Clone the source repo (this repo).
@@ -34,13 +34,23 @@ jobs:
         with:
           path: sync/source
 
-      # Step 2: Clone the target repo (Astro site).
+      # Step 2: Clone the target repo (Astro site), with a token that can push a branch and open a PR there.
+      - name: Get Open Source Release Bot token
+        id: app-token
+        uses: apify/actions/get-github-app-token@fdcde7e606040a4668377b94402d43f37acd5b19 # v1.15.0
+        with:
+          app: apify-open-source-release-bot
+          repositories: actor-whitepaper-web
+          permissions: |
+            contents: write
+            pull_requests: write
+
       - name: Checkout target repo
         uses: actions/checkout@v4
         with:
           repository: ${{ env.TARGET_REPO }}
           path: sync/target
-          token: ${{ secrets.APIFY_SERVICE_ACCOUNT_GITHUB_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
 
       # Step 3: Setup Python environment.
       - name: Setup Python
@@ -64,7 +74,7 @@ jobs:
       # Step 6: Create or update PR with changes.
       - name: Create Pull Request
         env:
-          GH_TOKEN: ${{ secrets.APIFY_SERVICE_ACCOUNT_GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           cd sync/target
           git status
